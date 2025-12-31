@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TorchCP Online Demo</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+        }
+        .demo-box { 
+            border: 2px solid #007bff; 
+            border-radius: 15px; 
+            padding: 25px; 
+            margin: 20px 0; 
+            background: white;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .result { 
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            padding: 20px; 
+            border-radius: 10px; 
+            border-left: 5px solid #28a745;
+        }
+        .header-gradient {
+            background: linear-gradient(90deg, #0062E6 0%, #33AEFF 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .method-badge {
+            background: #6f42c1;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.9em;
+        }
+        .confidence-bar {
+            height: 10px;
+            background: linear-gradient(90deg, #28a745 0%, #ffc107 50%, #dc3545 100%);
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .card {
+            transition: transform 0.3s ease;
+            border: none;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        .btn-outline-primary {
+            border-width: 2px;
+        }
+        .btn-success {
+            background: linear-gradient(90deg, #28a745 0%, #20c997 100%);
+            border: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-5 mb-5">
+        <h1 class="text-center mb-3">🚀 TorchCP Online Demo</h1>
+        <p class="text-center text-muted fs-5 mb-4">Interactive Demonstration of Conformal Prediction</p>
+        
+        <!-- Demo Interface -->
+        <div class="demo-box">
+            <h3 class="mb-4">🎯 Step 1: Select Image Type</h3>
+            <div class="btn-group mb-4" role="group">
+                <button class="btn btn-outline-primary active" onclick="selectImage('medical')">🩺 Medical Imaging</button>
+                <button class="btn btn-outline-primary" onclick="selectImage('autonomous')">🚗 Autonomous Driving</button>
+                <button class="btn btn-outline-primary" onclick="selectImage('wildlife')">🐯 Wildlife Monitoring</button>
+            </div>
+            
+            <h3 class="mt-4 mb-3">⚙️ Step 2: Select CP Method</h3>
+            <select class="form-select form-select-lg mb-4" id="methodSelect">
+                <option value="APS">Adaptive Prediction Sets (APS)</option>
+                <option value="RAPS">Regularized APS (RAPS)</option>
+                <option value="LAC">Least Ambiguous Sets (LAC)</option>
+                <option value="SAPS">Structured APS (SAPS)</option>
+            </select>
+            
+            <h3 class="mt-4 mb-3">📊 Step 3: Set Confidence Level</h3>
+            <div class="row align-items-center">
+                <div class="col-md-9">
+                    <input type="range" class="form-range" min="50" max="99" value="90" id="confidenceSlider">
+                    <div class="confidence-bar" style="width: 90%;" id="confidenceBar"></div>
+                </div>
+                <div class="col-md-3">
+                    <div class="display-4 fw-bold text-primary text-center" id="confidenceValue">90%</div>
+                </div>
+            </div>
+            
+            <h3 class="mt-4 mb-3">🔍 Step 4: Run Analysis</h3>
+            <button class="btn btn-success btn-lg w-100 py-3 fs-4" onclick="runAnalysis()">
+                🚀 Run Conformal Prediction Analysis
+            </button>
+        </div>
+        
+        <!-- Results -->
+        <div class="result mt-4" id="resultBox" style="display:none;">
+            <h3 class="mb-4">📈 Analysis Results</h3>
+            <div class="alert alert-info" id="imageInfo"></div>
+            
+            <div class="row mt-4">
+                <div class="col-md-6 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header bg-danger text-white d-flex justify-content-between align-items-center">
+                            <span>❌ Traditional AI Prediction</span>
+                            <span class="badge bg-light text-danger">Single Output</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="text-center mb-4">
+                                <div class="display-3 mb-3" id="traditionalPred">🏥</div>
+                                <h3 class="card-title" id="traditionalPredText">Pneumonia</h3>
+                            </div>
+                            <div class="progress mb-3" style="height: 20px;">
+                                <div class="progress-bar bg-warning" id="traditionalConfBar" style="width: 85%"></div>
+                            </div>
+                            <p class="text-center fs-5">
+                                Confidence: <span class="fw-bold" id="traditionalConf">85%</span>
+                            </p>
+                            <div class="alert alert-danger mt-3">
+                                <small>⚠️ No statistical guarantees • Point estimate only • Risk of overconfidence</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-6 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                            <span>✅ Conformal Prediction</span>
+                            <span class="badge bg-light text-success" id="methodBadge">APS Method</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="text-center mb-4">
+                                <div class="display-3 mb-3">🎯</div>
+                                <h4 class="card-title">Prediction Set:</h4>
+                                <div class="alert alert-light fs-4 py-3" id="conformalSet">
+                                    {Pneumonia, Tuberculosis, Normal}
+                                </div>
+                            </div>
+                            <div class="row text-center">
+                                <div class="col-6">
+                                    <div class="border rounded p-3">
+                                        <small class="text-muted">Set Size</small>
+                                        <h3 class="text-primary" id="setSize">3</h3>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="border rounded p-3">
+                                        <small class="text-muted">Coverage Guarantee</small>
+                                        <h3 class="text-success" id="guarantee">90%</h3>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="alert alert-success mt-3">
+                                <small>✅ Statistical guarantee: ℙ(Y ∈ Ĉ(X)) ≥ 0.9 • Quantified uncertainty • Reliable coverage</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-4">
+                <h5>📚 How Conformal Prediction Works:</h5>
+                <div class="row">
+                    <div class="col-md-6">
+                        <ul class="list-group">
+                            <li class="list-group-item">
+                                <strong>Traditional AI:</strong> Single prediction with confidence score
+                            </li>
+                            <li class="list-group-item">
+                                <strong>Conformal Prediction:</strong> Set of plausible predictions
+                            </li>
+                            <li class="list-group-item">
+                                <strong>Coverage Guarantee:</strong> True label in set with <span id="guaranteeText" class="fw-bold">90%</span> probability
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="alert alert-warning">
+                            <h6>⚖️ Trade-off:</h6>
+                            <p>Higher confidence → Larger prediction sets</p>
+                            <p>Lower confidence → Smaller prediction sets</p>
+                            <p class="mb-0">Goal: Balance confidence and precision</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Real-World Examples -->
+        <div class="mt-5">
+            <h3 class="mb-4 text-center header-gradient">🌍 Real-World Applications</h3>
+            
+            <div class="row g-4">
+                <div class="col-md-4">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <div class="text-center mb-3">
+                                <div class="display-4">🩺</div>
+                            </div>
+                            <h5 class="card-title text-center">Medical Diagnosis</h5>
+                            <hr>
+                            <p><strong class="text-danger">Traditional Model:</strong><br>
+                            "Pneumonia" (87% confidence)</p>
+                            <p><strong class="text-success">Conformal Prediction:</strong><br>
+                            {Pneumonia, Tuberculosis, Normal}</p>
+                            <p class="text-muted"><small>Benefit: Doctor considers multiple possibilities, reducing diagnostic errors</small></p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <div class="text-center mb-3">
+                                <div class="display-4">🚗</div>
+                            </div>
+                            <h5 class="card-title text-center">Autonomous Vehicles</h5>
+                            <hr>
+                            <p><strong class="text-danger">Traditional Model:</strong><br>
+                            "Pedestrian" (92% confidence)</p>
+                            <p><strong class="text-success">Conformal Prediction:</strong><br>
+                            {Pedestrian, Cyclist, Traffic Sign}</p>
+                            <p class="text-muted"><small>Benefit: Vehicle becomes more cautious in uncertain situations</small></p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <div class="text-center mb-3">
+                                <div class="display-4">🐯</div>
+                            </div>
+                            <h5 class="card-title text-center">Wildlife Conservation</h5>
+                            <hr>
+                            <p><strong class="text-danger">Traditional Model:</strong><br>
+                            "Tiger" (78% confidence)</p>
+                            <p><strong class="text-success">Conformal Prediction:</strong><br>
+                            {Tiger, Leopard, Large Cat}</p>
+                            <p class="text-muted"><small>Benefit: Better conservation decisions with uncertainty awareness</small></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Technical Details -->
+        <div class="mt-5">
+            <div class="card">
+                <div class="card-header bg-dark text-white">
+                    <h5 class="mb-0">🔬 Technical Details</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <h6>📦 TorchCP Features</h6>
+                            <ul>
+                                <li>Multiple CP methods</li>
+                                <li>Easy integration</li>
+                                <li>GPU acceleration</li>
+                                <li>Production ready</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-4">
+                            <h6>🎯 When to Use</h6>
+                            <ul>
+                                <li>High-stakes decisions</li>
+                                <li>Medical applications</li>
+                                <li>Autonomous systems</li>
+                                <li>Financial risk</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-4">
+                            <h6>⚡ Benefits</h6>
+                            <ul>
+                                <li>Statistical guarantees</li>
+                                <li>Uncertainty quantification</li>
+                                <li>No distribution assumptions</li>
+                                <li>Model agnostic</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Footer -->
+        <div class="mt-5 pt-4 border-top text-center text-muted">
+            <p class="fs-5">Built with ❤️ using <strong>TorchCP</strong> | SUSTech Machine Learning Group</p>
+            <div class="d-flex justify-content-center gap-4 mt-3">
+                <a href="https://github.com/ml-stat-Sustech/TorchCP" target="_blank" class="btn btn-outline-dark">
+                    <img src="https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png" width="20" class="me-2"> GitHub
+                </a>
+                <a href="https://arxiv.org/abs/2402.12683" target="_blank" class="btn btn-outline-primary">
+                    📄 Research Paper
+                </a>
+                <a href="https://torchcp.readthedocs.io/" target="_blank" class="btn btn-outline-info">
+                    📚 Documentation
+                </a>
+            </div>
+            <p class="mt-3">
+                <small>Conformal Prediction provides statistically valid uncertainty quantification for machine learning models</small>
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // Demo data
+        const examples = {
+            medical: {
+                image: "Chest X-ray Image",
+                traditional: {pred: "Pneumonia", conf: "87%", emoji: "🏥"},
+                conformal: {set: ["Pneumonia", "Tuberculosis", "Normal", "COVID-19", "Edema"], baseSize: 2}
+            },
+            autonomous: {
+                image: "Autonomous Vehicle Street View",
+                traditional: {pred: "Pedestrian", conf: "92%", emoji: "🚶"},
+                conformal: {set: ["Pedestrian", "Cyclist", "Traffic Sign", "Vehicle", "Animal"], baseSize: 2}
+            },
+            wildlife: {
+                image: "Camera Trap Wildlife Image",
+                traditional: {pred: "Tiger", conf: "78%", emoji: "🐅"},
+                conformal: {set: ["Tiger", "Leopard", "Jaguar", "Large Cat", "Other"], baseSize: 2}
+            }
+        };
+        
+        let currentExample = examples.medical;
+        
+        function selectImage(type) {
+            currentExample = examples[type];
+            
+            // Update active button
+            document.querySelectorAll('.btn-outline-primary').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            updateUI();
+        }
+        
+        function updateUI() {
+            const confidence = document.getElementById('confidenceSlider').value;
+            document.getElementById('confidenceValue').textContent = confidence + '%';
+            document.getElementById('confidenceBar').style.width = confidence + '%';
+            
+            // Update confidence bar color based on value
+            const bar = document.getElementById('confidenceBar');
+            if (confidence >= 90) {
+                bar.style.background = 'linear-gradient(90deg, #28a745 0%, #198754 100%)';
+            } else if (confidence >= 80) {
+                bar.style.background = 'linear-gradient(90deg, #ffc107 0%, #fd7e14 100%)';
+            } else {
+                bar.style.background = 'linear-gradient(90deg, #dc3545 0%, #c82333 100%)';
+            }
+        }
+        
+        function runAnalysis() {
+            const confidence = parseInt(document.getElementById('confidenceSlider').value);
+            const method = document.getElementById('methodSelect').value;
+            const methodNames = {
+                'APS': 'Adaptive Prediction Sets',
+                'RAPS': 'Regularized APS',
+                'LAC': 'Least Ambiguous Sets',
+                'SAPS': 'Structured APS'
+            };
+            
+            // Calculate set size based on confidence and method
+            let setSize = currentExample.conformal.baseSize;
+            if (method === 'LAC') setSize = Math.max(1, currentExample.conformal.baseSize - 1);
+            if (method === 'SAPS') setSize = currentExample.conformal.baseSize + 1;
+            
+            if (confidence >= 85) setSize++;
+            if (confidence >= 90) setSize++;
+            if (confidence >= 95) setSize++;
+            if (confidence >= 98) setSize = Math.min(5, currentExample.conformal.set.length);
+            
+            // Get subset based on setSize
+            const predictionSet = currentExample.conformal.set.slice(0, setSize);
+            
+            // Update results
+            document.getElementById('imageInfo').innerHTML = 
+                `<strong>📁 Image Type:</strong> ${currentExample.image} | 
+                 <strong>⚙️ Method:</strong> ${methodNames[method]} | 
+                 <strong>🎯 Confidence:</strong> ${confidence}%`;
+            
+            document.getElementById('traditionalPred').textContent = 
+                currentExample.traditional.emoji;
+            document.getElementById('traditionalPredText').textContent = 
+                currentExample.traditional.pred;
+            document.getElementById('traditionalConf').textContent = 
+                currentExample.traditional.conf;
+            document.getElementById('traditionalConfBar').style.width = 
+                currentExample.traditional.conf;
+            
+            document.getElementById('conformalSet').textContent = 
+                `{${predictionSet.join(', ')}}`;
+            document.getElementById('setSize').textContent = setSize;
+            document.getElementById('guarantee').textContent = `${confidence}%`;
+            document.getElementById('guaranteeText').textContent = `${confidence}%`;
+            document.getElementById('methodBadge').textContent = 
+                `${method} Method`;
+            
+            // Show results with animation
+            const resultBox = document.getElementById('resultBox');
+            resultBox.style.display = 'block';
+            resultBox.style.opacity = '0';
+            resultBox.style.transform = 'translateY(20px)';
+            
+            setTimeout(() => {
+                resultBox.style.transition = 'all 0.5s ease';
+                resultBox.style.opacity = '1';
+                resultBox.style.transform = 'translateY(0)';
+            }, 10);
+            
+            // Scroll to results
+            resultBox.scrollIntoView({behavior: 'smooth', block: 'start'});
+            
+            // Add some visual feedback
+            const button = event.target;
+            const originalText = button.innerHTML;
+            button.innerHTML = '✅ Analysis Complete!';
+            button.classList.add('btn-secondary');
+            button.classList.remove('btn-success');
+            
+            setTimeout(() => {
+                button.innerHTML = originalText;
+                button.classList.remove('btn-secondary');
+                button.classList.add('btn-success');
+            }, 2000);
+        }
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('confidenceSlider').addEventListener('input', updateUI);
+            updateUI();
+            
+            // Set first button as active
+            document.querySelector('.btn-outline-primary').classList.add('active');
+        });
+    </script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
